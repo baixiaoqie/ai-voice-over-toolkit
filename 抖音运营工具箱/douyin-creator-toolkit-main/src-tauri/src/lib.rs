@@ -179,7 +179,6 @@ pub fn run() {
             commands::settings::get_setting,
             commands::settings::set_setting,
             commands::settings::reset_settings,
-            commands::settings::select_directory,
             commands::settings::get_logs,
             commands::settings::clear_app_logs,
             commands::settings::get_log_files,
@@ -189,6 +188,8 @@ pub fn run() {
             commands::settings::exit_app,
             commands::settings::validate_resource_download_path,
             commands::settings::get_resource_download_path,
+            commands::settings::validate_tts_model_download_path,
+            commands::settings::get_tts_model_download_path,
             // GPU 命令
             commands::gpu::detect_gpu_info,
             commands::gpu::get_recommended_gpu_config,
@@ -198,7 +199,6 @@ pub fn run() {
             commands::task_queue::add_transcription_task,
             commands::task_queue::add_link_parsing_task,
             commands::task_queue::add_download_task,
-            commands::task_queue::add_analysis_task,
             commands::task_queue::pause_task,
             commands::task_queue::resume_task,
             commands::task_queue::cancel_task,
@@ -216,6 +216,13 @@ pub fn run() {
             commands::tray::hide_to_tray,
             commands::tray::send_notification,
             commands::tray::update_tray_tooltip,
+            // 语音合成与视频合成命令
+            commands::voice_video::get_local_tts_models,
+            commands::voice_video::download_tts_model,
+            commands::voice_video::synthesize_voice,
+            commands::voice_video::compose_video,
+            commands::voice_video::synthesize_voice_and_video,
+            commands::voice_video::get_mimo_voices,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

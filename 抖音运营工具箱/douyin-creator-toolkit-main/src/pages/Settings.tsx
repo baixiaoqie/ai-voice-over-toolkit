@@ -20,10 +20,11 @@ type AIProvider = "doubao" | "openai" | "deepseek" | "lmstudio";
 interface AppSettings {
   default_export_path: string;
   resource_download_path: string;
+  tts_model_download_path: string;
   theme: string;
   gpu_enabled: boolean;
   gpu_device_id: number;
-  gpu_threads: number;
+  gpu_threads: number; // 注意：此字段实际控制 CPU 线程数，后端字段名为 gpu_threads 是历史遗留
   gpu_memory_limit: number;
   batch_size: number;
   ai_provider: string;
@@ -200,6 +201,7 @@ export function Settings() {
       const safeData: AppSettings = {
         default_export_path: data.default_export_path || "",
         resource_download_path: data.resource_download_path || "",
+        tts_model_download_path: data.tts_model_download_path || "",
         theme: data.theme || "light",
         douyin_parse_api_url: data.douyin_parse_api_url || "",
         video_download_api_url: data.video_download_api_url || "",
@@ -225,6 +227,7 @@ export function Settings() {
       updateStoreSettings({
         defaultExportPath: safeData.default_export_path,
         resourceDownloadPath: safeData.resource_download_path,
+        ttsModelDownloadPath: safeData.tts_model_download_path,
         gpuEnabled: safeData.gpu_enabled,
         aiProvider: safeData.ai_provider,
         lmStudioUrl: safeData.lm_studio_url,
@@ -254,6 +257,7 @@ export function Settings() {
       updateStoreSettings({
         defaultExportPath: settings.default_export_path,
         resourceDownloadPath: settings.resource_download_path,
+        ttsModelDownloadPath: settings.tts_model_download_path,
         gpuEnabled: settings.gpu_enabled,
         aiProvider: settings.ai_provider,
         lmStudioUrl: settings.lm_studio_url,
@@ -373,7 +377,8 @@ export function Settings() {
     setEmbeddingError(null);
     setEmbeddingProgress(null);
     try {
-      await invoke("download_embedding_model");
+      const customPath = settings?.tts_model_download_path || null;
+      await invoke("download_embedding_model", { customPath });
     } catch (e) {
       setEmbeddingDownloading(false);
       setEmbeddingError(String(e));
@@ -408,7 +413,8 @@ export function Settings() {
     setDownloadError(null);
     setDownloadProgress(null);
     try {
-      await invoke("download_model");
+      const customPath = settings?.resource_download_path || null;
+      await invoke("download_model", { customPath });
     } catch (e) {
       setDownloading(false);
       setDownloadError(String(e));
@@ -521,6 +527,33 @@ export function Settings() {
     updateSetting("resource_download_path", "");
     updateStoreSettings({ resourceDownloadPath: "" });
     toast({ title: "路径已重置", description: "资源下载路径已恢复为默认值" });
+  };
+
+  const handleSelectTTSPath = async () => {
+    try {
+      const selected = await open({
+        directory: true,
+        multiple: false,
+        title: "选择嵌入模型下载目录",
+      });
+      if (selected && typeof selected === "string") {
+        const valid = await invoke<boolean>("validate_tts_model_download_path", { path: selected });
+        if (valid) {
+          updateSetting("tts_model_download_path", selected);
+          updateStoreSettings({ ttsModelDownloadPath: selected });
+          toast({ title: "路径已更新", description: `嵌入模型下载路径已设置为: ${selected}` });
+        }
+      }
+    } catch (e) {
+      console.error("选择目录失败:", e);
+      toast({ title: "路径验证失败", description: String(e), variant: "error" });
+    }
+  };
+
+  const handleClearTTSPath = () => {
+    updateSetting("tts_model_download_path", "");
+    updateStoreSettings({ ttsModelDownloadPath: "" });
+    toast({ title: "路径已重置", description: "嵌入模型下载路径已恢复为默认值" });
   };
 
 
@@ -818,21 +851,21 @@ export function Settings() {
         </div>
       </div>
 
-      {/* 资源下载路径 */}
+      {/* ASR 模型下载路径 */}
       <div className="space-y-4">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
-            <Download className="w-4 h-4 text-emerald-600" />
+            <Mic className="w-4 h-4 text-emerald-600" />
           </div>
           <div>
-            <h2 className="font-medium text-zinc-800 dark:text-zinc-100">资源下载路径</h2>
-            <p className="text-[13px] text-zinc-400">自定义模型、视频等资源文件的下载保存位置</p>
+            <h2 className="font-medium text-zinc-800 dark:text-zinc-100">ASR 模型下载路径</h2>
+            <p className="text-[13px] text-zinc-400">语音识别模型（SenseVoice）的自定义下载保存位置</p>
           </div>
         </div>
 
         <div className="bg-white dark:bg-zinc-900/50 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
           <div className="p-4">
-            <label className="text-[13px] font-medium text-zinc-500 dark:text-zinc-400 mb-2.5 block">下载目录</label>
+            <label className="text-[13px] font-medium text-zinc-500 dark:text-zinc-400 mb-2.5 block">ASR 模型目录</label>
             <div className="flex gap-2">
               <Input
                 placeholder="未设置时使用系统默认路径 (AppData/DouyinCreatorToolkit)"
@@ -852,7 +885,47 @@ export function Settings() {
             <p className="text-[12px] text-zinc-400 mt-2">
               {settings.resource_download_path
                 ? `当前路径: ${settings.resource_download_path}`
-                : "使用默认路径，所有资源将保存在应用数据目录下"}
+                : "使用默认路径，ASR 模型将保存在应用数据目录下"}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* 嵌入模型下载路径 */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+            <Brain className="w-4 h-4 text-blue-600" />
+          </div>
+          <div>
+            <h2 className="font-medium text-zinc-800 dark:text-zinc-100">嵌入模型下载路径</h2>
+            <p className="text-[13px] text-zinc-400">知识库语义搜索模型（BGE-Small-Zh）的自定义下载保存位置</p>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-zinc-900/50 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
+          <div className="p-4">
+            <label className="text-[13px] font-medium text-zinc-500 dark:text-zinc-400 mb-2.5 block">嵌入模型目录</label>
+            <div className="flex gap-2">
+              <Input
+                placeholder="未设置时使用默认路径 (AppData/DouyinCreatorToolkit/embedding_models)"
+                className="flex-1"
+                value={settings.tts_model_download_path}
+                readOnly
+              />
+              <Button variant="outline" className="rounded-xl" onClick={handleSelectTTSPath}>
+                <Folder className="w-4 h-4 mr-1.5" />浏览
+              </Button>
+              {settings.tts_model_download_path && (
+                <Button variant="outline" className="rounded-xl text-red-500 border-red-200 hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-900/20" onClick={handleClearTTSPath}>
+                  重置
+                </Button>
+              )}
+            </div>
+            <p className="text-[12px] text-zinc-400 mt-2">
+              {settings.tts_model_download_path
+                ? `当前路径: ${settings.tts_model_download_path}`
+                : "使用默认路径，嵌入模型将保存在应用数据目录下"}
             </p>
           </div>
         </div>
@@ -1023,6 +1096,49 @@ export function Settings() {
             )}
 
             {settings.gpu_enabled && (
+              <div className="space-y-3">
+                <div className="p-3 rounded-xl bg-white dark:bg-zinc-900/40 border border-zinc-200/70 dark:border-zinc-800/70">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-[13px] font-medium text-zinc-700 dark:text-zinc-300">批处理大小</p>
+                      <p className="text-[11px] text-zinc-400 mt-0.5">同时处理的音频片段数量，增大可提升吞吐量但增加显存占用</p>
+                    </div>
+                    <div className="w-20">
+                      <Input
+                        type="number"
+                        min={1}
+                        max={16}
+                        value={settings.batch_size}
+                        onChange={(e) => updateSetting("batch_size", parseInt(e.target.value) || 1)}
+                        className="text-center text-[13px]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-white dark:bg-zinc-900/40 border border-zinc-200/70 dark:border-zinc-800/70">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-[13px] font-medium text-zinc-700 dark:text-zinc-300">显存使用限制</p>
+                      <p className="text-[11px] text-zinc-400 mt-0.5">GPU 显存使用百分比上限，建议设为 70-80%</p>
+                    </div>
+                    <div className="flex items-center gap-2 w-32">
+                      <Input
+                        type="number"
+                        min={10}
+                        max={95}
+                        value={settings.gpu_memory_limit}
+                        onChange={(e) => updateSetting("gpu_memory_limit", parseInt(e.target.value) || 80)}
+                        className="text-center text-[13px]"
+                      />
+                      <span className="text-[12px] text-zinc-500">%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {settings.gpu_enabled && (
               <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-800/30 flex gap-2.5">
                 <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
                 <div className="text-[12px] text-amber-700 dark:text-amber-400 leading-relaxed">
@@ -1162,6 +1278,51 @@ export function Settings() {
         </div>
       </div >
 
+
+      {/* API 渠道配置 */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-cyan-100 dark:bg-cyan-900/30 flex items-center justify-center">
+            <Globe className="w-4 h-4 text-cyan-600" />
+          </div>
+          <div>
+            <h2 className="font-medium text-zinc-800 dark:text-zinc-100">API 渠道配置</h2>
+            <p className="text-[13px] text-zinc-400">配置各功能模块的后端服务地址</p>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-zinc-900/50 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
+          <div className="p-4 border-b border-zinc-100 dark:border-zinc-800/50">
+            <label className="text-[13px] font-medium text-zinc-500 dark:text-zinc-400 mb-2.5 block">抖音解析服务地址</label>
+            <Input
+              placeholder="http://localhost:8080"
+              value={settings.douyin_parse_api_url}
+              onChange={(e) => updateSetting("douyin_parse_api_url", e.target.value)}
+            />
+            <p className="text-[11px] text-zinc-400 mt-1.5">用于抖音链接解析功能的后端服务地址</p>
+          </div>
+
+          <div className="p-4 border-b border-zinc-100 dark:border-zinc-800/50">
+            <label className="text-[13px] font-medium text-zinc-500 dark:text-zinc-400 mb-2.5 block">视频下载服务地址</label>
+            <Input
+              placeholder="http://localhost:8081"
+              value={settings.video_download_api_url}
+              onChange={(e) => updateSetting("video_download_api_url", e.target.value)}
+            />
+            <p className="text-[11px] text-zinc-400 mt-1.5">用于视频下载功能的后端服务地址</p>
+          </div>
+
+          <div className="p-4">
+            <label className="text-[13px] font-medium text-zinc-500 dark:text-zinc-400 mb-2.5 block">本地视频处理服务地址</label>
+            <Input
+              placeholder="http://localhost:8082"
+              value={settings.local_video_api_url}
+              onChange={(e) => updateSetting("local_video_api_url", e.target.value)}
+            />
+            <p className="text-[11px] text-zinc-400 mt-1.5">用于本地视频处理功能的后端服务地址</p>
+          </div>
+        </div>
+      </div>
 
       {/* 网络设置 */}
       < div className="space-y-4" >

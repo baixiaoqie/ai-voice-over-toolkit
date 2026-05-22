@@ -109,6 +109,7 @@ pub struct AppSettings {
     // 通用设置
     pub default_export_path: String,
     pub resource_download_path: String,
+    pub tts_model_download_path: String, // TTS 模型下载路径
     pub theme: String, // "light", "dark", "system"
 
     // API 渠道配置
@@ -140,6 +141,7 @@ impl Default for AppSettings {
         Self {
             default_export_path: String::new(),
             resource_download_path: String::new(),
+            tts_model_download_path: String::new(),
             theme: "system".to_string(),
 
             // API 渠道配置
@@ -167,6 +169,7 @@ impl From<AppConfig> for AppSettings {
         Self {
             default_export_path: config.default_export_path,
             resource_download_path: config.resource_download_path,
+            tts_model_download_path: config.tts_model_download_path,
             theme: config.theme,
 
             // API 渠道配置
@@ -194,6 +197,7 @@ impl From<AppSettings> for AppConfig {
         Self {
             default_export_path: settings.default_export_path,
             resource_download_path: settings.resource_download_path,
+            tts_model_download_path: settings.tts_model_download_path,
             theme: settings.theme,
 
             // API 渠道配置
@@ -283,15 +287,6 @@ pub async fn reset_settings() -> Result<AppSettings, String> {
 
     let config = config_manager.get();
     Ok(AppSettings::from(config))
-}
-
-/// 选择目录
-#[tauri::command]
-pub async fn select_directory(_app: tauri::AppHandle) -> Result<Option<String>, String> {
-    // Tauri 2.x 需要使用 tauri-plugin-dialog
-    // 暂时返回 None，后续添加 dialog 插件后实现
-    // TODO: 添加 tauri-plugin-dialog 依赖并实现目录选择
-    Ok(None)
 }
 
 // 日志相关命令
@@ -433,4 +428,46 @@ pub async fn get_resource_download_path() -> Result<String, String> {
     let config_manager = get_config_manager().ok_or_else(|| "配置管理器未初始化".to_string())?;
     let config = config_manager.get();
     Ok(config.resource_download_path.clone())
+}
+
+/// 验证并设置 TTS 模型下载路径
+#[tauri::command]
+pub async fn validate_tts_model_download_path(path: String) -> Result<bool, String> {
+    let path = path.trim().to_string();
+    if path.is_empty() {
+        return Ok(false);
+    }
+
+    let path_buf = std::path::PathBuf::from(&path);
+
+    if !path_buf.exists() {
+        std::fs::create_dir_all(&path_buf)
+            .map_err(|e| format!("无法创建目录 '{}': {}", path, e))?;
+    }
+
+    if !path_buf.is_dir() {
+        return Err(format!("'{}' 不是一个有效的目录", path));
+    }
+
+    match std::fs::metadata(&path_buf) {
+        Ok(metadata) => {
+            if metadata.permissions().readonly() {
+                return Err(format!("目录 '{}' 没有写入权限", path));
+            }
+        }
+        Err(e) => {
+            return Err(format!("无法读取目录权限: {}", e));
+        }
+    }
+
+    info!("TTS 模型下载路径验证通过: {}", path);
+    Ok(true)
+}
+
+/// 获取当前 TTS 模型下载路径
+#[tauri::command]
+pub async fn get_tts_model_download_path() -> Result<String, String> {
+    let config_manager = get_config_manager().ok_or_else(|| "配置管理器未初始化".to_string())?;
+    let config = config_manager.get();
+    Ok(config.tts_model_download_path.clone())
 }

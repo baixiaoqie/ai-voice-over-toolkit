@@ -421,7 +421,7 @@ export function DouyinLink() {
     }
 
     // 优先使用 storeSettings，安全访问
-    const exportPath = storeSettings?.defaultExportPath || settings?.defaultExportPath;
+    const exportPath = storeSettings?.defaultExportPath || settings?.default_export_path;
     if (!exportPath) {
       toast({
         title: "未设置导出路径",
@@ -517,6 +517,7 @@ export function DouyinLink() {
             // 提供安全的默认值
             default_export_path: settings?.default_export_path || "",
             resource_download_path: settings?.resource_download_path || "",
+            tts_model_download_path: settings?.tts_model_download_path || "",
             theme: settings?.theme || "light",
             douyin_parse_api_url: url,
             video_download_api_url: settings?.video_download_api_url || "",

@@ -716,37 +716,49 @@ impl FallbackManager {
     /// 使用指定的 GPU 设备初始化
     pub fn with_gpu(device_id: i32, name: String) -> Self {
         let manager = Self::new();
-        *manager.current_device.write().unwrap() = ComputeDevice::Gpu { device_id, name };
+        if let Ok(mut device) = manager.current_device.write() {
+            *device = ComputeDevice::Gpu { device_id, name };
+        }
         manager
     }
 
     /// 获取当前计算设备
     pub fn current_device(&self) -> ComputeDevice {
-        self.current_device.read().unwrap().clone()
+        self.current_device.read()
+            .map(|d| d.clone())
+            .unwrap_or(ComputeDevice::Cpu)
     }
 
     /// 设置当前计算设备
     pub fn set_device(&self, device: ComputeDevice) {
         info!("设置计算设备: {}", device);
-        *self.current_device.write().unwrap() = device;
+        if let Ok(mut current) = self.current_device.write() {
+            *current = device;
+        }
     }
 
     /// 切换到 GPU 模式
     pub fn switch_to_gpu(&self, device_id: i32, name: String) {
         let new_device = ComputeDevice::Gpu { device_id, name: name.clone() };
         info!("切换到 GPU 模式: {} (设备 ID: {})", name, device_id);
-        *self.current_device.write().unwrap() = new_device;
+        if let Ok(mut current) = self.current_device.write() {
+            *current = new_device;
+        }
     }
 
     /// 切换到 CPU 模式
     pub fn switch_to_cpu(&self) {
         info!("切换到 CPU 模式");
-        *self.current_device.write().unwrap() = ComputeDevice::Cpu;
+        if let Ok(mut current) = self.current_device.write() {
+            *current = ComputeDevice::Cpu;
+        }
     }
 
     /// 是否当前使用 GPU
     pub fn is_using_gpu(&self) -> bool {
-        matches!(*self.current_device.read().unwrap(), ComputeDevice::Gpu { .. })
+        self.current_device.read()
+            .map(|d| matches!(*d, ComputeDevice::Gpu { .. }))
+            .unwrap_or(false)
     }
 
     /// 获取降级次数
@@ -756,17 +768,23 @@ impl FallbackManager {
 
     /// 获取降级历史
     pub fn fallback_history(&self) -> Vec<FallbackEvent> {
-        self.fallback_history.read().unwrap().clone()
+        self.fallback_history.read()
+            .map(|h| h.clone())
+            .unwrap_or_default()
     }
 
     /// 是否允许自动降级
     pub fn is_auto_fallback_allowed(&self) -> bool {
-        *self.allow_auto_fallback.read().unwrap()
+        self.allow_auto_fallback.read()
+            .map(|a| *a)
+            .unwrap_or(true)
     }
 
     /// 设置是否允许自动降级
     pub fn set_auto_fallback(&self, allow: bool) {
-        *self.allow_auto_fallback.write().unwrap() = allow;
+        if let Ok(mut auto_fallback) = self.allow_auto_fallback.write() {
+            *auto_fallback = allow;
+        }
     }
 
     /// 触发降级到 CPU
@@ -800,8 +818,12 @@ impl FallbackManager {
         }
 
         // 更新状态
-        *self.current_device.write().unwrap() = to_device;
-        self.fallback_history.write().unwrap().push(event);
+        if let Ok(mut current) = self.current_device.write() {
+            *current = to_device;
+        }
+        if let Ok(mut history) = self.fallback_history.write() {
+            history.push(event);
+        }
         self.fallback_count.fetch_add(1, Ordering::Relaxed);
     }
 

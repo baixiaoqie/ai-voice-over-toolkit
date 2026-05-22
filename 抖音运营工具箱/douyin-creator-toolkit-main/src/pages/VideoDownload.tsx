@@ -173,10 +173,10 @@ export function VideoDownload() {
       setSavePath(storeSettings.defaultExportPath);
     }
     // 如果 store 没有，再检查本地 settings
-    else if (settings?.defaultExportPath) {
-      setSavePath(settings.defaultExportPath);
+    else if (settings?.default_export_path) {
+      setSavePath(settings.default_export_path);
     }
-  }, [storeSettings?.defaultExportPath, settings?.defaultExportPath, setSavePath]);
+  }, [storeSettings?.defaultExportPath, settings?.default_export_path, setSavePath]);
 
   // Setup progress listener
   useEffect(() => {
@@ -266,6 +266,7 @@ export function VideoDownload() {
             // 提供安全的默认值
             default_export_path: settings?.default_export_path || "",
             resource_download_path: settings?.resource_download_path || "",
+            tts_model_download_path: settings?.tts_model_download_path || "",
             theme: settings?.theme || "light",
             douyin_parse_api_url: settings?.douyin_parse_api_url || "",
             video_download_api_url: url,

@@ -10,6 +10,7 @@ pub mod settings;
 pub mod task_queue;
 pub mod tray;
 pub mod video;
+pub mod voice_video;
 
 // 重新导出所有命令
 pub use ai::*;
@@ -23,3 +24,4 @@ pub use settings::*;
 pub use task_queue::*;
 pub use tray::*;
 pub use video::*;
+pub use voice_video::*;

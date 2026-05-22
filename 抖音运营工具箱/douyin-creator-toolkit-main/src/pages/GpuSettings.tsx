@@ -4,6 +4,8 @@ import {
 } from "lucide-react";
 
 /**
+ * @deprecated 此页面已废弃，GPU 设置已整合到 Settings 页面
+ * 
  * GPU 设置页面 - 已禁用
  * 
  * 原因：Int8 量化模型与 DirectML/CUDA 兼容性差，CPU 模式性能更优

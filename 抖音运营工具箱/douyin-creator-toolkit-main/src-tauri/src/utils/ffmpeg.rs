@@ -336,10 +336,15 @@ impl FfmpegWrapper {
                 .map_err(|e| FfmpegError::ExecutionFailed(format!("创建输出目录失败: {}", e)))?;
         }
 
+        let input_str = input.to_str()
+            .ok_or_else(|| FfmpegError::ExecutionFailed("输入路径无效".to_string()))?;
+        let output_str = output.to_str()
+            .ok_or_else(|| FfmpegError::ExecutionFailed("输出路径无效".to_string()))?;
+
         let output = Self::create_hidden_command(&self.ffmpeg_path)
             .args([
                 "-i",
-                input.to_str().unwrap(),
+                input_str,
                 "-vn", // 禁用视频
                 "-acodec",
                 "pcm_s16le", // 16-bit PCM
@@ -350,7 +355,7 @@ impl FfmpegWrapper {
                 "-f",
                 "wav", // WAV 格式
                 "-y",  // 覆盖输出文件
-                output.to_str().unwrap(),
+                output_str,
             ])
             .output()
             .map_err(|e| FfmpegError::ExecutionFailed(e.to_string()))?;
@@ -377,6 +382,9 @@ impl FfmpegWrapper {
             return Err(FfmpegError::FileNotFound(input.display().to_string()));
         }
 
+        let input_str = input.to_str()
+            .ok_or_else(|| FfmpegError::ExecutionFailed("输入路径无效".to_string()))?;
+
         // 使用 ffprobe 获取精确时长
         if self.is_ffprobe_available() {
             let output = Self::create_hidden_command(&self.ffprobe_path)
@@ -387,7 +395,7 @@ impl FfmpegWrapper {
                     "format=duration",
                     "-of",
                     "default=noprint_wrappers=1:nokey=1",
-                    input.to_str().unwrap(),
+                    input_str,
                 ])
                 .output()
                 .map_err(|e| FfmpegError::ExecutionFailed(e.to_string()))?;
@@ -402,7 +410,7 @@ impl FfmpegWrapper {
 
         // 回退到 ffmpeg 方式
         let output = Self::create_hidden_command(&self.ffmpeg_path)
-            .args(["-i", input.to_str().unwrap(), "-f", "null", "-"])
+            .args(["-i", input_str, "-f", "null", "-"])
             .output()
             .map_err(|e| FfmpegError::ExecutionFailed(e.to_string()))?;
 
@@ -428,6 +436,9 @@ impl FfmpegWrapper {
             return Err(FfmpegError::FileNotFound(input.display().to_string()));
         }
 
+        let input_str = input.to_str()
+            .ok_or_else(|| FfmpegError::ExecutionFailed("输入路径无效".to_string()))?;
+
         let output = Self::create_hidden_command(&self.ffprobe_path)
             .args([
                 "-v",
@@ -438,7 +449,7 @@ impl FfmpegWrapper {
                 "stream=width,height,codec_name,bit_rate,r_frame_rate:format=duration",
                 "-of",
                 "json",
-                input.to_str().unwrap(),
+                input_str,
             ])
             .output()
             .map_err(|e| FfmpegError::ExecutionFailed(e.to_string()))?;
@@ -522,6 +533,9 @@ impl FfmpegWrapper {
             return Err(FfmpegError::FileNotFound(input.display().to_string()));
         }
 
+        let input_str = input.to_str()
+            .ok_or_else(|| FfmpegError::ExecutionFailed("输入路径无效".to_string()))?;
+
         let output = Self::create_hidden_command(&self.ffprobe_path)
             .args([
                 "-v",
@@ -532,7 +546,7 @@ impl FfmpegWrapper {
                 "stream=codec_name,sample_rate,channels,bit_rate:format=duration",
                 "-of",
                 "json",
-                input.to_str().unwrap(),
+                input_str,
             ])
             .output()
             .map_err(|e| FfmpegError::ExecutionFailed(e.to_string()))?;
@@ -649,11 +663,16 @@ impl FfmpegWrapper {
                 .map_err(|e| FfmpegError::ExecutionFailed(format!("创建输出目录失败: {}", e)))?;
         }
 
+        let input_str = input.to_str()
+            .ok_or_else(|| FfmpegError::ExecutionFailed("输入路径无效".to_string()))?;
+        let output_str = output.to_str()
+            .ok_or_else(|| FfmpegError::ExecutionFailed("输出路径无效".to_string()))?;
+
         let mut args = vec![
             "-ss".to_string(),
             time_seconds.to_string(),
             "-i".to_string(),
-            input.to_str().unwrap().to_string(),
+            input_str.to_string(),
             "-vframes".to_string(),
             "1".to_string(),
         ];
@@ -665,7 +684,7 @@ impl FfmpegWrapper {
         }
 
         args.push("-y".to_string());
-        args.push(output.to_str().unwrap().to_string());
+        args.push(output_str.to_string());
 
         let output_result = Self::create_hidden_command(&self.ffmpeg_path)
             .args(&args)
@@ -694,11 +713,14 @@ impl FfmpegWrapper {
             return Err(FfmpegError::FileNotFound(input.display().to_string()));
         }
 
+        let input_str = input.to_str()
+            .ok_or_else(|| FfmpegError::ExecutionFailed("输入路径无效".to_string()))?;
+
         let mut args = vec![
             "-ss".to_string(),
             time_seconds.to_string(),
             "-i".to_string(),
-            input.to_str().unwrap().to_string(),
+            input_str.to_string(),
             "-vframes".to_string(),
             "1".to_string(),
             "-f".to_string(),

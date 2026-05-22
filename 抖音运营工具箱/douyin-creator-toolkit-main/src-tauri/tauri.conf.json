@@ -43,10 +43,7 @@
     ],
     "resources": [
       "resources/dy-mcp",
-      "resources/bin",
-      "resources/python-embed",
-      "resources/ffmpeg",
-      "resources/runtime-manifest.json"
+      "resources/bin"
     ],
     "externalBin": [],
     "windows": {

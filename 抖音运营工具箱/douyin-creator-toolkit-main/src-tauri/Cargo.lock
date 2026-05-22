@@ -978,6 +978,7 @@ name = "douyin-creator-toolkit"
 version = "1.2.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "base64 0.22.1",
  "chrono",
  "dirs 5.0.1",

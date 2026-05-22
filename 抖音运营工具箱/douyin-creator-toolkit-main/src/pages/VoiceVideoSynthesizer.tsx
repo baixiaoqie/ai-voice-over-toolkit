@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { Mic, Music, Video, Play, Settings, FileAudio, Server, Cloud, Radio, Eye, EyeOff, Download, AlertCircle, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -6,9 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/useToast";
 import { cn } from "@/lib/utils";
-import { useAppStore, TTSModelStatus } from "@/stores/useAppStore";
+import { useAppStore, TTSModelStatus, MimoVoice } from "@/stores/useAppStore";
+import { open } from "@tauri-apps/plugin-dialog";
 
-type TTSProvider = "minimax" | "aliyun" | "baidu" | "local";
+type TTSProvider = "minimax" | "aliyun" | "baidu" | "mimo" | "local";
 type LocalTTSModel = "Edge-TTS" | "ChatTTS";
 
 interface VoicePreset {
@@ -37,6 +39,7 @@ const ttsProviders = [
   { value: "minimax" as TTSProvider, label: "Minimax", desc: "Minimax AI TTS 服务", requiresApiKey: true },
   { value: "aliyun" as TTSProvider, label: "阿里云 TTS", desc: "阿里云智能语音合成", requiresApiKey: true },
   { value: "baidu" as TTSProvider, label: "百度 TTS", desc: "百度智能语音合成", requiresApiKey: true },
+  { value: "mimo" as TTSProvider, label: "小米 MIMO", desc: "小米MIMO智能语音合成", requiresApiKey: true },
   { value: "local" as TTSProvider, label: "本地模型", desc: "Edge-TTS / ChatTTS 本地合成", requiresApiKey: false },
 ];
 
@@ -51,6 +54,10 @@ export function VoiceVideoSynthesizer() {
   const [fadeOut, setFadeOut] = useState(2);
   const [isProcessing, setIsProcessing] = useState(false);
   const [status, setStatus] = useState("");
+  const [selectedVideo, setSelectedVideo] = useState<string | null>(null);
+  const [resolution, setResolution] = useState("1080p");
+  const [bitrate, setBitrate] = useState("8 Mbps");
+  const [outputFormat, setOutputFormat] = useState("mp4");
   
   // TTS 本地模型状态
   const [edgeTtsStatus, setEdgeTtsStatus] = useState<TTSModelStatus | null>(null);
@@ -67,6 +74,12 @@ export function VoiceVideoSynthesizer() {
     setAliyunApiKey,
     baiduApiKey,
     setBaiduApiKey,
+    mimoApiKey,
+    setMimoApiKey,
+    mimoApiUrl,
+    setMimoApiUrl,
+    mimoVoiceId,
+    setMimoVoiceId,
     localTtsModel,
     setLocalTtsModel,
     ttsSpeed,
@@ -76,11 +89,16 @@ export function VoiceVideoSynthesizer() {
     ttsVolume,
     setTtsVolume,
   } = useAppStore();
+
+  // MIMO 音色列表
+  const [mimoVoices, setMimoVoices] = useState<MimoVoice[]>([]);
+  const [loadingMimoVoices, setLoadingMimoVoices] = useState(false);
   
   // 显示/隐藏 API Key
   const [showMinimaxKey, setShowMinimaxKey] = useState(false);
   const [showAliyunKey, setShowAliyunKey] = useState(false);
   const [showBaiduKey, setShowBaiduKey] = useState(false);
+  const [showMimoKey, setShowMimoKey] = useState(false);
   
   const { toast } = useToast();
   
@@ -88,12 +106,72 @@ export function VoiceVideoSynthesizer() {
   useEffect(() => {
     checkLocalTTSModels();
   }, []);
+
+  // 加载 MIMO 音色列表
+  useEffect(() => {
+    if (ttsProvider === "mimo" && mimoApiKey) {
+      loadMimoVoices();
+    } else if (ttsProvider === "mimo") {
+      // 没有 API Key 时加载默认音色
+      setMimoVoices(MimoTTSClient_get_default_voices());
+    }
+  }, [ttsProvider, mimoApiKey]);
+
+  // 加载 MIMO 音色的函数
+  const loadMimoVoices = async () => {
+    if (!mimoApiKey) return;
+    
+    setLoadingMimoVoices(true);
+    try {
+      const voices = await invoke<MimoVoice[]>("get_mimo_voices", { 
+        apiKey: mimoApiKey,
+        apiUrl: mimoApiUrl 
+      });
+      setMimoVoices(voices);
+    } catch (error) {
+      console.error("加载 MIMO 音色失败:", error);
+      // 加载默认音色
+      setMimoVoices(MimoTTSClient_get_default_voices());
+    } finally {
+      setLoadingMimoVoices(false);
+    }
+  };
+
+  // 模拟的默认音色函数
+  const MimoTTSClient_get_default_voices = (): MimoVoice[] => [
+    { id: "mimo-xiaoxin", name: "小新", description: "活泼可爱的男声", language: "zh-CN", gender: "male" },
+    { id: "mimo-xiaomei", name: "小美", description: "温柔甜美的女声", language: "zh-CN", gender: "female" },
+    { id: "mimo-xiaogang", name: "小刚", description: "成熟稳重的男声", language: "zh-CN", gender: "male" },
+    { id: "mimo-xiaoli", name: "小丽", description: "知性优雅的女声", language: "zh-CN", gender: "female" },
+  ];
   
   const checkLocalTTSModels = async () => {
     setLoadingModels(true);
     try {
-      // 这里我们可以模拟检查，或者后续添加实际的后端命令
-      // 暂时使用模拟数据
+      const models = await invoke<TTSModelStatus[]>("get_local_tts_models");
+      
+      const edgeTts = models.find((m) => m.name === "Edge-TTS");
+      const chatTts = models.find((m) => m.name === "ChatTTS");
+      
+      if (edgeTts) {
+        setEdgeTtsStatus({
+          name: edgeTts.name,
+          description: edgeTts.description,
+          size_mb: edgeTts.size_mb,
+          is_installed: edgeTts.is_installed,
+        });
+      }
+      if (chatTts) {
+        setChatTtsStatus({
+          name: chatTts.name,
+          description: chatTts.description,
+          size_mb: chatTts.size_mb,
+          is_installed: chatTts.is_installed,
+        });
+      }
+    } catch (error) {
+      console.error("检查 TTS 模型失败:", error);
+      // 出错时使用模拟数据
       setEdgeTtsStatus({
         name: "Edge-TTS",
         description: "微软语音合成引擎",
@@ -106,8 +184,6 @@ export function VoiceVideoSynthesizer() {
         size_mb: 150,
         is_installed: false,
       });
-    } catch (error) {
-      console.error("检查 TTS 模型失败:", error);
     } finally {
       setLoadingModels(false);
     }
@@ -120,9 +196,7 @@ export function VoiceVideoSynthesizer() {
     });
     
     try {
-      // 这里可以调用实际的下载命令
-      // 暂时模拟下载
-      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await invoke("download_tts_model", { modelName: model });
       
       if (model === "Edge-TTS") {
         setEdgeTtsStatus({ ...edgeTtsStatus!, is_installed: true });
@@ -143,9 +217,49 @@ export function VoiceVideoSynthesizer() {
     }
   };
 
+  const handleUploadCustomMusic = async () => {
+    try {
+      const selected = await open({
+        multiple: false,
+        filters: [{ name: "音频文件", extensions: ["mp3", "wav", "m4a", "aac"] }]
+      });
+      if (selected && typeof selected === "string") {
+        const fileName = selected.split(/[\\/]/).pop() || selected;
+        setSelectedMusic(selected);
+        toast({ title: "音乐已选择", description: fileName });
+      }
+    } catch (error) {
+      console.error("音乐上传失败:", error);
+      toast({ title: "上传失败", description: String(error), variant: "error" });
+    }
+  };
+
+  const handleSelectVideo = async () => {
+    try {
+      const selected = await open({
+        multiple: false,
+        filters: [{ name: "视频文件", extensions: ["mp4", "mov", "avi", "mkv"] }]
+      });
+      if (selected && typeof selected === "string") {
+        const fileName = selected.split(/[\\/]/).pop() || selected;
+        setSelectedVideo(selected);
+        toast({ title: "视频已选择", description: fileName });
+      }
+    } catch (error) {
+      console.error("视频选择失败:", error);
+      toast({ title: "选择失败", description: String(error), variant: "error" });
+    }
+  };
+
   const handleSynthesize = async () => {
     if (!scriptText.trim()) {
       toast({ title: "请输入文案内容", variant: "error" });
+      return;
+    }
+
+    // 验证 API Key
+    if (ttsProvider === "mimo" && !mimoApiKey) {
+      toast({ title: "请先设置小米 MIMO API Key", variant: "error" });
       return;
     }
 
@@ -153,21 +267,65 @@ export function VoiceVideoSynthesizer() {
     setStatus("正在合成语音...");
 
     try {
-      // 模拟合成过程
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      setStatus("正在处理音频...");
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      setStatus("正在合成视频...");
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      // 获取 API key
+      let apiKey: string | undefined;
+      let apiUrl: string | undefined;
+      let voiceIdToUse = selectedVoice;
       
+      if (ttsProvider === "minimax") {
+        apiKey = minimaxApiKey || undefined;
+      } else if (ttsProvider === "aliyun") {
+        apiKey = aliyunApiKey || undefined;
+      } else if (ttsProvider === "baidu") {
+        apiKey = baiduApiKey || undefined;
+      } else if (ttsProvider === "mimo") {
+        apiKey = mimoApiKey || undefined;
+        apiUrl = mimoApiUrl || undefined;
+        voiceIdToUse = mimoVoiceId; // 使用 MIMO 的音色
+      }
+
+      // 构建 TTS 请求
+      const ttsRequest = {
+        text: scriptText,
+        voiceId: voiceIdToUse,
+        speed: ttsSpeed,
+        pitch: ttsPitch,
+        volume: ttsVolume,
+        provider: ttsProvider,
+        apiKey: apiKey,
+        apiUrl: apiUrl,
+      };
+
+      // 构建视频合成请求
+      const videoRequest = {
+        audioPath: "",
+        videoPath: selectedVideo || undefined,
+        bgMusicPath: selectedMusic || undefined,
+        voiceVolume: voiceVolume,
+        musicVolume: musicVolume,
+        enableDucking: enableDucking,
+        fadeIn: fadeIn,
+        fadeOut: fadeOut,
+        resolution: resolution,
+        bitrate: bitrate,
+        outputFormat: outputFormat,
+      };
+
+      // 调用一键合成 API
+      const videoPath = await invoke("synthesize_voice_and_video", {
+        ttsRequest,
+        videoRequest,
+      });
+
       toast({ 
         title: "合成成功", 
-        description: "语音与视频合成已完成！" 
+        description: `视频已保存到: ${videoPath}` 
       });
     } catch (error) {
+      console.error("合成失败:", error);
       toast({ 
         title: "合成失败", 
-        description: "请稍后重试", 
+        description: String(error), 
         variant: "error" 
       });
     } finally {
@@ -410,6 +568,88 @@ export function VoiceVideoSynthesizer() {
               </div>
             )}
 
+            {ttsProvider === "mimo" && (
+              <div className="space-y-4">
+                {/* MIMO API 地址 */}
+                <div className="space-y-3">
+                  <label className="text-sm font-medium text-zinc-600 dark:text-zinc-400 block">小米 MIMO API 地址</label>
+                  <div>
+                    <Input
+                      type="text"
+                      placeholder="https://api.mimo.ai/v1/tts"
+                      value={mimoApiUrl}
+                      onChange={(e) => setMimoApiUrl(e.target.value)}
+                    />
+                  </div>
+                  <p className="text-xs text-zinc-400">
+                    MIMO TTS 服务地址，默认使用官方地址
+                  </p>
+                </div>
+
+                {/* MIMO API Key */}
+                <div className="space-y-3">
+                  <label className="text-sm font-medium text-zinc-600 dark:text-zinc-400 block">小米 MIMO API Key</label>
+                  <div className="relative">
+                    <Input
+                      type={showMimoKey ? "text" : "password"}
+                      placeholder="输入小米 MIMO API Key..."
+                      value={mimoApiKey}
+                      onChange={(e) => setMimoApiKey(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowMimoKey(!showMimoKey)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
+                    >
+                      {showMimoKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <p className="text-xs text-zinc-400">
+                    从 <a href="https://mimo.ai" target="_blank" rel="noopener noreferrer" className="text-purple-500 hover:underline">小米 MIMO 控制台</a> 获取 API Key
+                  </p>
+                </div>
+
+                {/* MIMO 音色选择 */}
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-zinc-600 dark:text-zinc-400 block">音色选择</label>
+                  {loadingMimoVoices ? (
+                    <div className="flex items-center gap-2 text-zinc-400 text-sm">
+                      <div className="animate-spin w-4 h-4 border-2 border-zinc-300 border-t-purple-500 rounded-full" />
+                      加载音色列表...
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {mimoVoices.map((voice) => (
+                        <div
+                          key={voice.id}
+                          onClick={() => setMimoVoiceId(voice.id)}
+                          className={cn(
+                            "p-3 rounded-lg border transition-all cursor-pointer",
+                            mimoVoiceId === voice.id
+                              ? "border-purple-500 bg-purple-50 dark:bg-purple-900/20"
+                              : "border-zinc-200 dark:border-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600"
+                          )}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <span className="font-medium text-zinc-900 dark:text-zinc-100">{voice.name}</span>
+                              <span className="ml-2 text-xs text-zinc-400">
+                                {voice.gender === "male" ? "男声" : "女声"} · {voice.language}
+                              </span>
+                            </div>
+                            {mimoVoiceId === voice.id && (
+                              <div className="w-2 h-2 rounded-full bg-purple-500" />
+                            )}
+                          </div>
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">{voice.description}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {ttsProvider === "local" && (
               <div className="space-y-4">
                 <label className="text-sm font-medium text-zinc-600 dark:text-zinc-400 block">本地 TTS 模型</label>
@@ -471,19 +711,23 @@ export function VoiceVideoSynthesizer() {
                       </div>
                     </div>
                     
-                    {/* ChatTTS */}
+                    {/* ChatTTS - 实验性功能 */}
                     <div 
                       className={cn(
                         "p-3 rounded-lg border transition-all cursor-pointer",
                         localTtsModel === "ChatTTS" 
                           ? "border-purple-500 bg-purple-50 dark:bg-purple-900/20"
-                          : "border-zinc-200 dark:border-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600"
+                          : "border-zinc-200 dark:border-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600",
+                        !chatTtsStatus?.is_installed && "opacity-60"
                       )}
                       onClick={() => chatTtsStatus?.is_installed && setLocalTtsModel("ChatTTS")}
                     >
                       <div className="flex items-center justify-between mb-2">
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-zinc-900 dark:text-zinc-100">ChatTTS</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
+                            实验性
+                          </span>
                           {chatTtsStatus?.is_installed ? (
                             <span className="flex items-center gap-1 text-[11px] text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded-full">
                               <CheckCircle className="w-3 h-3" />
@@ -501,13 +745,14 @@ export function VoiceVideoSynthesizer() {
                         )}
                       </div>
                       <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2">
-                        {chatTtsStatus?.description}
+                        {chatTtsStatus?.description || "需要手动下载模型（约 1.5GB）"}
                       </p>
                       <div className="flex items-center justify-between">
-                        <span className="text-xs text-zinc-400">大小: ~{chatTtsStatus?.size_mb}MB</span>
+                        <span className="text-xs text-zinc-400">大小: ~{chatTtsStatus?.size_mb || 1500}MB</span>
                         {!chatTtsStatus?.is_installed && (
                           <Button 
                             size="sm" 
+                            variant="outline"
                             className="h-7 text-xs"
                             onClick={(e) => {
                               e.stopPropagation();
@@ -515,13 +760,31 @@ export function VoiceVideoSynthesizer() {
                             }}
                           >
                             <Download className="w-3 h-3 mr-1" />
-                            下载
+                            创建目录
                           </Button>
                         )}
                       </div>
                     </div>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* API Key 安全提示 */}
+            {ttsProvider !== "local" && (
+              <div className="mt-4 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
+                  <div className="text-xs text-amber-700 dark:text-amber-300">
+                    <p className="font-medium mb-1">安全提示</p>
+                    <p>API Key 将存储在本地浏览器中。建议：</p>
+                    <ul className="list-disc list-inside mt-1 space-y-0.5">
+                      <li>不要在公共设备上保存 API Key</li>
+                      <li>定期更换 API Key</li>
+                      <li>使用后可清除浏览器数据</li>
+                    </ul>
+                  </div>
+                </div>
               </div>
             )}
           </Card>
@@ -549,7 +812,7 @@ export function VoiceVideoSynthesizer() {
                 </button>
               ))}
             </div>
-            <Button className="w-full" variant="outline" size="sm">
+            <Button className="w-full" variant="outline" size="sm" onClick={handleUploadCustomMusic}>
               上传自定义音乐
             </Button>
           </Card>
@@ -634,8 +897,14 @@ export function VoiceVideoSynthesizer() {
             </div>
             <div className="border-2 border-dashed border-zinc-300 dark:border-zinc-600 rounded-lg p-8 text-center">
               <Video className="w-12 h-12 text-zinc-400 mx-auto mb-2" />
-              <p className="text-zinc-500 dark:text-zinc-400 text-sm mb-2">拖放或点击上传视频素材</p>
-              <Button variant="outline" size="sm">
+              {selectedVideo ? (
+                <p className="text-zinc-700 dark:text-zinc-300 text-sm mb-2 font-medium">
+                  {selectedVideo.split(/[\\/]/).pop()}
+                </p>
+              ) : (
+                <p className="text-zinc-500 dark:text-zinc-400 text-sm mb-2">点击下方按钮选择视频素材</p>
+              )}
+              <Button variant="outline" size="sm" onClick={handleSelectVideo}>
                 选择视频
               </Button>
             </div>
@@ -650,26 +919,26 @@ export function VoiceVideoSynthesizer() {
             <div className="space-y-3">
               <div>
                 <label className="text-sm text-zinc-600 dark:text-zinc-400 block mb-1">分辨率</label>
-                <select className="w-full p-2 border border-zinc-200 dark:border-zinc-700 rounded bg-zinc-50 dark:bg-zinc-800">
-                  <option>1080p (1920x1080)</option>
-                  <option>720p (1280x720)</option>
-                  <option>4K (3840x2160)</option>
+                <select className="w-full p-2 border border-zinc-200 dark:border-zinc-700 rounded bg-zinc-50 dark:bg-zinc-800" value={resolution} onChange={(e) => setResolution(e.target.value)}>
+                  <option value="1080p">1080p (1920x1080)</option>
+                  <option value="720p">720p (1280x720)</option>
+                  <option value="4K">4K (3840x2160)</option>
                 </select>
               </div>
               <div>
                 <label className="text-sm text-zinc-600 dark:text-zinc-400 block mb-1">码率</label>
-                <select className="w-full p-2 border border-zinc-200 dark:border-zinc-700 rounded bg-zinc-50 dark:bg-zinc-800">
-                  <option>8 Mbps (推荐)</option>
-                  <option>12 Mbps (高质量)</option>
-                  <option>5 Mbps (标准)</option>
+                <select className="w-full p-2 border border-zinc-200 dark:border-zinc-700 rounded bg-zinc-50 dark:bg-zinc-800" value={bitrate} onChange={(e) => setBitrate(e.target.value)}>
+                  <option value="8 Mbps">8 Mbps (推荐)</option>
+                  <option value="12 Mbps">12 Mbps (高质量)</option>
+                  <option value="5 Mbps">5 Mbps (标准)</option>
                 </select>
               </div>
               <div>
                 <label className="text-sm text-zinc-600 dark:text-zinc-400 block mb-1">输出格式</label>
-                <select className="w-full p-2 border border-zinc-200 dark:border-zinc-700 rounded bg-zinc-50 dark:bg-zinc-800">
-                  <option>MP4 (H.264)</option>
-                  <option>WebM (VP9)</option>
-                  <option>MOV (ProRes)</option>
+                <select className="w-full p-2 border border-zinc-200 dark:border-zinc-700 rounded bg-zinc-50 dark:bg-zinc-800" value={outputFormat} onChange={(e) => setOutputFormat(e.target.value)}>
+                  <option value="mp4">MP4 (H.264)</option>
+                  <option value="webm">WebM (VP9)</option>
+                  <option value="mov">MOV (ProRes)</option>
                 </select>
               </div>
             </div>

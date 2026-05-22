@@ -270,7 +270,7 @@ impl TaskQueue {
         // 检查队列中的任务
         let mut tasks = self.tasks.write().await;
         if let Some(pos) = tasks.iter().position(|t| t.id == task_id) {
-            let mut task = tasks.remove(pos).unwrap();
+            let mut task = tasks.remove(pos);
             task.status = TaskStatus::Cancelled;
             task.completed_at = Some(Utc::now());
             drop(tasks);
@@ -521,7 +521,7 @@ impl TaskQueue {
     pub async fn complete_task_by_id(&self, task_id: &str, result: Option<String>) -> Option<Task> {
         let mut tasks = self.tasks.write().await;
         if let Some(pos) = tasks.iter().position(|t| t.id == task_id) {
-            let mut task = tasks.remove(pos).unwrap();
+            let mut task = tasks.remove(pos);
             task.complete(result);
             let task_clone = task.clone();
             drop(tasks);
@@ -535,7 +535,7 @@ impl TaskQueue {
     pub async fn fail_task_by_id(&self, task_id: &str, error: String) -> Option<Task> {
         let mut tasks = self.tasks.write().await;
         if let Some(pos) = tasks.iter().position(|t| t.id == task_id) {
-            let mut task = tasks.remove(pos).unwrap();
+            let mut task = tasks.remove(pos);
             task.fail(error);
             let task_clone = task.clone();
             drop(tasks);
@@ -557,7 +557,7 @@ fn generate_id() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .unwrap()
+        .unwrap_or_default()
         .as_nanos();
     format!("task_{:x}", nanos)
 }

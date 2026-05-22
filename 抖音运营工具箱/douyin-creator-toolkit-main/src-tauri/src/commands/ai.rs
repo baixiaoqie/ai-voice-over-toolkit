@@ -372,8 +372,16 @@ pub async fn get_embedding_model_status(
 
 /// 下载嵌入模型
 #[tauri::command]
-pub async fn download_embedding_model(app: tauri::AppHandle) -> Result<(), String> {
-    let models_dir = get_embedding_models_dir(&app);
+pub async fn download_embedding_model(app: tauri::AppHandle, custom_path: Option<String>) -> Result<(), String> {
+    let models_dir = if let Some(path) = custom_path {
+        if !path.is_empty() {
+            PathBuf::from(path)
+        } else {
+            get_embedding_models_dir(&app)
+        }
+    } else {
+        get_embedding_models_dir(&app)
+    };
     let model_path = models_dir.join("bge-small-zh");
 
     // 创建模型目录

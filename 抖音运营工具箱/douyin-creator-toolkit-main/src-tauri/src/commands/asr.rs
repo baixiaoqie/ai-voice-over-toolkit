@@ -172,8 +172,16 @@ pub async fn delete_asr_model(app: AppHandle) -> Result<(), String> {
 
 /// 下载模型
 #[tauri::command]
-pub async fn download_model(app: AppHandle) -> Result<(), String> {
-    let models_dir = get_models_dir(&app);
+pub async fn download_model(app: AppHandle, custom_path: Option<String>) -> Result<(), String> {
+    let models_dir = if let Some(path) = custom_path {
+        if !path.is_empty() {
+            PathBuf::from(path)
+        } else {
+            get_models_dir(&app)
+        }
+    } else {
+        get_models_dir(&app)
+    };
     let manager = ModelManager::new(models_dir.clone());
 
     // 创建模型目录

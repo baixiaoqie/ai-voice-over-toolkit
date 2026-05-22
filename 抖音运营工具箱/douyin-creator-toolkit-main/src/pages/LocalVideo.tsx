@@ -97,17 +97,13 @@ export function LocalVideo() {
 
   // 处理文件选择
   const handleSelectFiles = useCallback(async () => {
-    console.log("[LocalVideo] 开始选择文件...");
     try {
       const selected = await open({
         multiple: true,
         filters: [{ name: "视频文件", extensions: ["mp4", "mov", "avi", "mkv", "webm"] }]
       });
 
-      console.log("[LocalVideo] 文件选择结果:", selected);
-
       if (selected === null) {
-        console.log("[LocalVideo] 用户取消了文件选择");
         return;
       }
 
@@ -119,13 +115,9 @@ export function LocalVideo() {
         if (paths.length > 50) {
           toast({ title: "文件数量超限", description: "最多支持 50 个文件", variant: "warning" });
         }
-        console.log("[LocalVideo] 准备添加视频:", limitedPaths);
         await addVideos(limitedPaths);
-        console.log("[LocalVideo] 视频添加完成");
       }
     } catch (error) {
-      console.error("[LocalVideo] 选择文件失败:", error);
-      // 显示详细错误信息
       const errorMsg = error instanceof Error ? error.message : String(error);
       toast({
         title: "选择文件失败",
@@ -139,22 +131,7 @@ export function LocalVideo() {
   const handleDrop = useCallback(async (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    const items = e.dataTransfer.items;
-    const videoPaths: string[] = [];
-    for (let i = 0; i < items.length && videoPaths.length < 50; i++) {
-      const item = items[i];
-      if (item.kind === 'file') {
-        const file = item.getAsFile();
-        if (file && /\.(mp4|mov|avi|mkv|webm)$/i.test(file.name)) {
-          videoPaths.push(file.name);
-        }
-      }
-    }
-    if (videoPaths.length === 0) {
-      toast({ title: "请使用文件选择", description: "由于浏览器限制，请点击按钮选择文件", variant: "warning" });
-      return;
-    }
-    toast({ title: "请使用文件选择", description: "由于浏览器限制，请点击按钮选择文件", variant: "info" });
+    toast({ title: "请使用文件选择按钮", description: "拖放功能暂不可用，请点击上方区域选择文件", variant: "info" });
   }, [toast]);
 
   const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(true); };
@@ -438,6 +415,7 @@ export function LocalVideo() {
             // 提供安全的默认值
             default_export_path: settings?.default_export_path || "",
             resource_download_path: settings?.resource_download_path || "",
+            tts_model_download_path: settings?.tts_model_download_path || "",
             theme: settings?.theme || "light",
             douyin_parse_api_url: settings?.douyin_parse_api_url || "",
             video_download_api_url: settings?.video_download_api_url || "",
@@ -463,7 +441,7 @@ export function LocalVideo() {
       {/* 拖拽上传区域 */}
       <div
         className={cn(
-          "relative group rounded-3xl border-2 border-dashed transition-all duration-300 ease-out overflow-hidden cursor-pointer",
+          "relative group rounded-3xl border-2 border-dashed transition-all duration-300 ease-out overflow-hidden",
           isDragging
             ? "border-blue-500 bg-blue-50/50 dark:bg-blue-500/10 scale-[1.01]"
             : "border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-white/50 dark:bg-zinc-900/30",
@@ -472,13 +450,6 @@ export function LocalVideo() {
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          console.log("[LocalVideo] 上传区域被点击");
-          toast({ title: "正在打开文件选择...", description: "请稍候" });
-          handleSelectFiles();
-        }}
       >
         <div className="relative z-10 flex flex-col items-center justify-center text-center">
           <div className={cn(
@@ -490,12 +461,22 @@ export function LocalVideo() {
             <Upload className="w-8 h-8" strokeWidth={2} />
           </div>
           <h3 className="text-xl font-semibold text-zinc-800 dark:text-zinc-100 mb-2">
-            点击或拖拽视频文件
+            选择视频文件
           </h3>
-          <p className="text-zinc-500 dark:text-zinc-400 text-sm max-w-md mx-auto leading-relaxed">
+          <p className="text-zinc-500 dark:text-zinc-400 text-sm max-w-md mx-auto leading-relaxed mb-4">
             支持 MP4, MOV, AVI, MKV 等常见格式<br />
             单次最多支持 <span className="text-zinc-800 dark:text-zinc-200 font-bold">50</span> 个文件批量处理
           </p>
+          <Button
+            onClick={(e) => {
+              e.stopPropagation();
+              handleSelectFiles();
+            }}
+            className="bg-blue-600 hover:bg-blue-700 text-white"
+          >
+            <Upload className="w-4 h-4 mr-2" />
+            选择视频文件
+          </Button>
         </div>
 
         {/* 背景装饰图案 */}

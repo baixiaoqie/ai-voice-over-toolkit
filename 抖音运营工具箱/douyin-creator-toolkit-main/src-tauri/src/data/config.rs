@@ -27,6 +27,7 @@ pub struct AppConfig {
     // 通用设置
     pub default_export_path: String,
     pub resource_download_path: String,
+    pub tts_model_download_path: String, // TTS 模型下载路径
     pub theme: String,
 
     // API 渠道配置
@@ -58,6 +59,7 @@ impl Default for AppConfig {
         Self {
             default_export_path: String::new(),
             resource_download_path: String::new(),
+            tts_model_download_path: String::new(),
             theme: "system".to_string(),
 
             // API 渠道配置
@@ -84,6 +86,7 @@ impl Default for AppConfig {
 pub mod config_keys {
     pub const DEFAULT_EXPORT_PATH: &str = "default_export_path";
     pub const RESOURCE_DOWNLOAD_PATH: &str = "resource_download_path";
+    pub const TTS_MODEL_DOWNLOAD_PATH: &str = "tts_model_download_path";
     pub const THEME: &str = "theme";
 
     // API 渠道配置
@@ -199,6 +202,10 @@ impl ConfigManager {
             config.resource_download_path = value;
         }
 
+        if let Some(value) = self.db.get_config(config_keys::TTS_MODEL_DOWNLOAD_PATH)? {
+            config.tts_model_download_path = value;
+        }
+
         if let Some(value) = self.db.get_config(config_keys::THEME)? {
             config.theme = value;
         }
@@ -270,6 +277,7 @@ impl ConfigManager {
 
         self.persist_value(config_keys::DEFAULT_EXPORT_PATH, &config.default_export_path)?;
         self.persist_value(config_keys::RESOURCE_DOWNLOAD_PATH, &config.resource_download_path)?;
+        self.persist_value(config_keys::TTS_MODEL_DOWNLOAD_PATH, &config.tts_model_download_path)?;
         self.persist_value(config_keys::THEME, &config.theme)?;
 
         // API 渠道配置
@@ -327,6 +335,7 @@ impl ConfigManager {
         match key {
             config_keys::DEFAULT_EXPORT_PATH => Some(config.default_export_path.clone()),
             config_keys::RESOURCE_DOWNLOAD_PATH => Some(config.resource_download_path.clone()),
+            config_keys::TTS_MODEL_DOWNLOAD_PATH => Some(config.tts_model_download_path.clone()),
             config_keys::THEME => Some(config.theme.clone()),
             config_keys::DOUYIN_PARSE_API_URL => Some(config.douyin_parse_api_url.clone()),
             config_keys::VIDEO_DOWNLOAD_API_URL => Some(config.video_download_api_url.clone()),
@@ -354,6 +363,7 @@ impl ConfigManager {
             match key {
                 config_keys::DEFAULT_EXPORT_PATH => config.default_export_path = value.to_string(),
                 config_keys::RESOURCE_DOWNLOAD_PATH => config.resource_download_path = value.to_string(),
+                config_keys::TTS_MODEL_DOWNLOAD_PATH => config.tts_model_download_path = value.to_string(),
                 config_keys::THEME => config.theme = value.to_string(),
                 config_keys::DOUYIN_PARSE_API_URL => config.douyin_parse_api_url = value.to_string(),
                 config_keys::VIDEO_DOWNLOAD_API_URL => config.video_download_api_url = value.to_string(),

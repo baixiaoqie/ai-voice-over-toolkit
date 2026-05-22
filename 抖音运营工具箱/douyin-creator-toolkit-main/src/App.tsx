@@ -10,7 +10,6 @@ import { invoke } from "@tauri-apps/api/core";
 // 在任何 store 使用前先彻底清理有问题的旧存储
 (function cleanupOldStorage() {
   try {
-    console.log("检查应用存储...");
     const stored = localStorage.getItem("app-storage");
     if (stored) {
       try {
@@ -22,15 +21,13 @@ import { invoke } from "@tauri-apps/api/core";
           ('douyinParseApiUrl' in settings) &&
           ('videoDownloadApiUrl' in settings) &&
           ('localVideoApiUrl' in settings) &&
-          ('resourceDownloadPath' in settings);
+          ('resourceDownloadPath' in settings) &&
+          ('ttsModelDownloadPath' in settings);
         
         if (!hasRequiredFields) {
-          console.warn("检测到旧存储数据，正在清除...");
           localStorage.removeItem("app-storage");
-          console.log("旧存储数据已清除");
         }
       } catch {
-        console.warn("存储数据解析失败，已清除");
         localStorage.removeItem("app-storage");
       }
     }
